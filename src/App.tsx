@@ -16,6 +16,7 @@ import { ChatManager } from './oop/ChatManager';
 import type { ChatMessage } from './oop/ChatManager';
 import { InboxManager } from './oop/InboxManager';
 import type { InboxMessage } from './oop/InboxManager';
+import { PetAgeCalculator, AsyncPetLoader } from './oop/Unidad2Logic';
 
 // Mock Data
 interface Pet {
@@ -121,6 +122,124 @@ function App() {
   const [adoptionForm, setAdoptionForm] = useState({ adopterName: '', adopterEmail: '', adopterPhone: '', houseType: 'house', reason: '' });
   const [adoptionErrors, setAdoptionErrors] = useState<Record<string, string>>({});
   const [selectedPet, setSelectedPet] = useState<Pet | null>(null);
+
+  // ==========================================
+  // UNIDAD 2 - REQUISITOS DE ESTADO E INTERACCIÓN
+  // ==========================================
+  const [u2Pets, setU2Pets] = useState<Pet[]>(MOCK_PETS.slice(0, 3));
+  const [u2SelectedPet, setU2SelectedPet] = useState<Pet | null>(null);
+  const [u2EquivalentAge, setU2EquivalentAge] = useState<number | null>(null);
+  const [u2IsLoading, setU2IsLoading] = useState<boolean>(false);
+  const [u2FavoritePets, setU2FavoritePets] = useState<Set<string>>(new Set());
+  const [u2DeletingPetId, setU2DeletingPetId] = useState<string | null>(null);
+  const [u2FloatingHeartPetId, setU2FloatingHeartPetId] = useState<string | null>(null);
+  const [u2MouseLogs, setU2MouseLogs] = useState<string[]>(['Esperando eventos del mouse...']);
+
+  const logMouseEvent = (event: string, petName: string) => {
+    const time = new Date().toLocaleTimeString();
+    setU2MouseLogs(prev => [`[${time}] Evento: ${event} sobre ${petName}`, ...prev].slice(0, 10));
+  };
+
+  // REQUISITO: Función Síncrona
+  const handleU2PetClick = (pet: Pet) => {
+    setU2SelectedPet(pet);
+    logMouseEvent('click (seleccionar)', pet.name);
+    
+    // Llamada síncrona a la clase OOP
+    const humanAge = PetAgeCalculator.calculateHumanAge(pet.type, pet.age);
+    setU2EquivalentAge(humanAge);
+    addLog('info', `Cálculo Síncrono: ${pet.name} (${pet.age}) equivale a ${humanAge} años humanos.`);
+  };
+
+  // REQUISITO: Función Asíncrona (simulación con async/await)
+  const handleLoadRemotePet = async () => {
+    setU2IsLoading(true);
+    addLog('info', 'Iniciando carga asíncrona de mascota remota...');
+    
+    try {
+      // Llamada asíncrona a la clase OOP
+      const remotePet = await AsyncPetLoader.fetchRandomPet();
+      
+      const newPet: Pet = {
+        ...remotePet,
+        id: `remote-${Date.now()}-${remotePet.id}`
+      };
+      
+      setU2Pets(prev => [...prev, newPet]);
+      addLog('success', `Carga Asíncrona EXITOSA: Mascota "${newPet.name}" cargada del servidor.`);
+    } catch (error) {
+      addLog('error', 'Error en la carga asíncrona de mascota.');
+    } finally {
+      setU2IsLoading(false);
+    }
+  };
+
+  // REQUISITO: Animación al marcar favorito (dblclick)
+  const handleU2PetDblClick = (pet: Pet) => {
+    logMouseEvent('dblclick (favorito)', pet.name);
+    
+    setU2FloatingHeartPetId(pet.id);
+    setTimeout(() => setU2FloatingHeartPetId(null), 800);
+    
+    setU2FavoritePets(prev => {
+      const next = new Set(prev);
+      if (next.has(pet.id)) {
+        next.delete(pet.id);
+        addLog('info', `Mascota "${pet.name}" removida de favoritos.`);
+      } else {
+        next.add(pet.id);
+        addLog('success', `Mascota "${pet.name}" marcada como favorita. ¡Animación cardíaca ejecutada!`);
+      }
+      return next;
+    });
+  };
+
+  // REQUISITO: Animación al agregar
+  const handleAddCustomPet = () => {
+    const names = ['Max', 'Rocky', 'Coco', 'Sasha', 'Thor', 'Mia'];
+    const breeds = ['Chihuahua', 'Persa', 'Pastor Belga', 'Siames', 'Pug'];
+    const sizes = ['Pequeño', 'Mediano', 'Grande'] as const;
+    const types = ['dogs', 'cats', 'small'] as const;
+    
+    const randomName = names[Math.floor(Math.random() * names.length)];
+    const randomBreed = breeds[Math.floor(Math.random() * breeds.length)];
+    const randomSize = sizes[Math.floor(Math.random() * sizes.length)];
+    const randomType = types[Math.floor(Math.random() * types.length)];
+    const randomAgeNum = Math.floor(Math.random() * 5) + 1;
+    const randomAge = randomAgeNum === 1 ? '1 año' : `${randomAgeNum} años`;
+    
+    const newPet: Pet = {
+      id: `custom-${Date.now()}`,
+      name: randomName,
+      type: randomType,
+      breed: randomBreed,
+      age: randomAge,
+      size: randomSize,
+      img: randomType === 'dogs' 
+        ? 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?q=80&w=600&auto=format&fit=crop' 
+        : 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?q=80&w=600&auto=format&fit=crop',
+      desc: 'Mascota registrada localmente para la demostración de la Unidad 2.'
+    };
+    
+    setU2Pets(prev => [...prev, newPet]);
+    addLog('success', `Mascota "${newPet.name}" agregada con animación de entrada.`);
+  };
+
+  // REQUISITO: Animación al eliminar
+  const handleDeletePet = (petId: string, petName: string) => {
+    setU2DeletingPetId(petId);
+    addLog('warn', `Iniciando animación de salida para eliminar a "${petName}"...`);
+    
+    setTimeout(() => {
+      setU2Pets(prev => prev.filter(p => p.id !== petId));
+      if (u2SelectedPet?.id === petId) {
+        setU2SelectedPet(null);
+        setU2EquivalentAge(null);
+      }
+      setU2DeletingPetId(null);
+      addLog('error', `Mascota "${petName}" eliminada del estado.`);
+    }, 400);
+  };
 
   // Chat message typing input
   const [chatInputText, setChatInputText] = useState<string>('');
@@ -465,6 +584,7 @@ function App() {
               <li className={`nav-item ${currentTab === 'shop' ? 'active' : ''}`} onClick={() => navigateTo('shop')}>Tienda</li>
               <li className={`nav-item ${currentTab === 'services' ? 'active' : ''}`} onClick={() => navigateTo('services')}>Servicios</li>
               <li className={`nav-item ${currentTab === 'blog' ? 'active' : ''}`} onClick={() => navigateTo('blog')}>Blog de Cuidado</li>
+              <li className={`nav-item ${currentTab === 'unidad2' ? 'active' : ''}`} onClick={() => navigateTo('unidad2')}>Unidad 2</li>
             </ul>
           </nav>
 
@@ -1331,6 +1451,193 @@ function App() {
                 </div>
               </div>
 
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================================
+            UNIDAD 2 - SECCIÓN INTEGRADA PARA EVALUACIÓN DE REQUISITOS
+            ========================================================================= */}
+        {currentTab === 'unidad2' && (
+          <div className="animate-fade-in">
+            <h2 className="section-title gradient-text" style={{marginBottom: '10px'}}>
+              Evaluación de Requisitos - Unidad 2
+            </h2>
+            <p style={{color: 'var(--text-secondary)', marginBottom: '30px'}}>
+              Demostración interactiva de eventos del ratón, funciones síncronas/asíncronas, transiciones suaves y animaciones CSS en tarjetas.
+            </p>
+
+            <div className="validation-split" style={{gridTemplateColumns: '1.2fr 0.8fr', gap: '30px'}}>
+              {/* Columna Izquierda: Catálogo de Mascotas y Acciones */}
+              <div>
+                <div style={{display: 'flex', gap: '16px', marginBottom: '20px'}}>
+                  {/* REQUISITO: Función Asíncrona con async/await y fetch simulación */}
+                  <button 
+                    className="btn btn-primary u2-btn" 
+                    onClick={handleLoadRemotePet} 
+                    disabled={u2IsLoading}
+                  >
+                    {u2IsLoading ? (
+                      <>
+                        <span className="spinner" style={{marginRight: '8px'}}></span>
+                        Cargando... (Asíncrono)
+                      </>
+                    ) : (
+                      <>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        Cargar Mascota Remota (Asíncrono)
+                      </>
+                    )}
+                  </button>
+
+                  {/* Acción para Agregar (Anima con entrada al agregar) */}
+                  <button className="btn btn-secondary u2-btn" onClick={handleAddCustomPet}>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    Agregar Local (Animado)
+                  </button>
+                </div>
+
+                {/* Grid de Tarjetas de Mascotas */}
+                <div className="grid-3" style={{gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '20px'}}>
+                  {u2Pets.map(pet => {
+                    const isDeleting = u2DeletingPetId === pet.id;
+                    const isFavorite = u2FavoritePets.has(pet.id);
+                    const showFloatingHeart = u2FloatingHeartPetId === pet.id;
+                    
+                    return (
+                      <div 
+                        key={pet.id} 
+                        /* REQUISITO: Animaciones de Entrada (animate-add) y Salida (animate-delete) */
+                        /* REQUISITO: Transiciones suaves en tarjetas y hovers (.u2-pet-card) */
+                        className={`pet-card glass u2-pet-card ${isDeleting ? 'animate-delete' : 'animate-add'}`}
+                        /* REQUISITO: Evento de mouse mouseover (onMouseEnter) */
+                        onMouseEnter={() => logMouseEvent('mouseover', pet.name)}
+                        /* REQUISITO: Evento de mouse mouseout (onMouseLeave) */
+                        onMouseLeave={() => logMouseEvent('mouseout', pet.name)}
+                        /* REQUISITO: Evento de mouse click (onClick) */
+                        onClick={() => handleU2PetClick(pet)}
+                        /* REQUISITO: Evento de mouse dblclick (onDoubleClick) */
+                        onDoubleClick={() => handleU2PetDblClick(pet)}
+                        style={{cursor: 'pointer'}}
+                      >
+                        {/* Overlay del Corazón flotante al dar doble clic */}
+                        {showFloatingHeart && (
+                          <div className="floating-heart">❤️</div>
+                        )}
+
+                        <div className="pet-img-container" style={{height: '160px', overflow: 'hidden'}}>
+                          {/* REQUISITO: Transición en la imagen (.u2-pet-img) */}
+                          <img src={pet.img} alt={pet.name} className="pet-img u2-pet-img" />
+                          <span className="pet-badge">{pet.type === 'dogs' ? 'Perro' : pet.type === 'cats' ? 'Gato' : 'Otros'}</span>
+                          
+                          {/* Botón para Eliminar Mascota (Desencadena animación de salida) */}
+                          <button 
+                            style={{position: 'absolute', top: '12px', right: '12px', background: 'rgba(239, 68, 68, 0.9)', border: 'none', width: '28px', height: '28px', borderRadius: '50%', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 5}}
+                            onClick={(e) => { e.stopPropagation(); handleDeletePet(pet.id, pet.name); }}
+                            title="Eliminar Mascota (Animación de salida)"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                          </button>
+                        </div>
+
+                        <div className="pet-info" style={{padding: '16px'}}>
+                          <div className="pet-name" style={{fontSize: '1.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                            {pet.name}
+                            
+                            {/* REQUISITO: Animación latido corazón en favorito (pulse-heart-icon) */}
+                            {isFavorite && (
+                              <span className="pulse-heart-icon" style={{color: 'var(--accent)', fontSize: '1.1rem'}}>❤️</span>
+                            )}
+                          </div>
+                          <p className="pet-breed" style={{fontSize: '0.8rem', marginBottom: '8px'}}>{pet.breed}</p>
+                          <p style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>{pet.age}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Columna Derecha: Detalle de Mascota Seleccionada y Monitor de Eventos */}
+              <div style={{display: 'flex', flexDirection: 'column', gap: '20px'}}>
+                {/* Panel de Detalles con Cálculo Síncrono */}
+                <div className="glass" style={{padding: '20px'}}>
+                  <h3 className="gradient-text" style={{marginBottom: '14px', fontSize: '1.15rem'}}>Detalles de Mascota</h3>
+                  
+                  {u2SelectedPet ? (
+                    <div>
+                      <div style={{display: 'flex', gap: '12px', marginBottom: '16px'}}>
+                        <img 
+                          src={u2SelectedPet.img} 
+                          alt={u2SelectedPet.name} 
+                          style={{width: '60px', height: '60px', objectFit: 'cover', borderRadius: '8px'}} 
+                        />
+                        <div>
+                          <h4 style={{fontSize: '1rem'}}>{u2SelectedPet.name}</h4>
+                          <p style={{fontSize: '0.8rem', color: 'var(--text-secondary)'}}>{u2SelectedPet.breed}</p>
+                        </div>
+                      </div>
+                      
+                      <div style={{display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--glass-border)', paddingTop: '12px'}}>
+                        <p style={{fontSize: '0.85rem'}}><b>Edad Declarada:</b> {u2SelectedPet.age}</p>
+                        
+                        {/* REQUISITO: Función Síncrona que calcula de forma inmediata la edad en años humanos */}
+                        <div 
+                          style={{background: 'rgba(139, 92, 246, 0.1)', border: '1px solid var(--primary)', borderRadius: '8px', padding: '12px', marginTop: '6px'}}
+                        >
+                          <span style={{fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--primary)', fontWeight: 'bold', display: 'block', marginBottom: '4px'}}>
+                            Función Síncrona (Calculado al Instante)
+                          </span>
+                          <span style={{fontSize: '1rem', fontWeight: 'bold', color: 'var(--text-primary)'}}>
+                            Edad Equivalente Humana: {u2EquivalentAge} años
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={{fontSize: '0.85rem', color: 'var(--text-muted)'}}>
+                      Haz clic sobre una tarjeta de mascota para seleccionarla y calcular su edad síncronamente.
+                    </p>
+                  )}
+                </div>
+
+                {/* Panel Monitor de Eventos del Mouse */}
+                <div className="glass" style={{padding: '20px'}}>
+                  <h3 style={{marginBottom: '10px', fontSize: '1.15rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <span>Monitor de Eventos</span>
+                    <button 
+                      className="inbox-action-btn" 
+                      onClick={() => setU2MouseLogs(['Esperando eventos del mouse...'])}
+                      style={{fontSize: '0.75rem'}}
+                    >
+                      Limpiar
+                    </button>
+                  </h3>
+                  <p style={{fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '12px'}}>
+                    <b>Requeridos:</b> mouseover, mouseout, click, dblclick (doble clic en tarjeta para marcar favorita).
+                  </p>
+                  
+                  <div className="console-log" style={{height: '200px', padding: '10px', background: '#05060b', fontSize: '0.75rem'}}>
+                    {u2MouseLogs.map((log, index) => (
+                      <div 
+                        key={index} 
+                        className="console-entry info" 
+                        style={{
+                          color: log.includes('click') 
+                            ? '#22d3ee' 
+                            : log.includes('dblclick') 
+                              ? '#f472b6' 
+                              : log.includes('mouseover') 
+                                ? '#c084fc' 
+                                : '#64748b'
+                        }}
+                      >
+                        {log}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}

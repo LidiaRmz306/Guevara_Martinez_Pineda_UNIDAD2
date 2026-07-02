@@ -142,6 +142,7 @@ export class Sitemap {
     const sitemapNode = new SitemapNode('sitemap', 'Mapa del Sitio', '/sitemap', 'additional', 'Organigrama visual de todas las secciones del portal.');
     const recovery = new SitemapNode('recovery', 'Recuperación de Contraseña', '/recovery', 'additional', 'Recupera el acceso a tu cuenta si olvidaste tus credenciales.');
     const chat = new SitemapNode('chat', 'Chat de Soporte', '/chat', 'additional', 'Conversa en tiempo real con un asesor de servicio al cliente.');
+    const unidad2 = new SitemapNode('unidad2', 'Unidad 2', '/unidad2', 'additional', 'Demostración de eventos del mouse, funciones síncronas/asíncronas, transiciones y animaciones.');
 
     this.root.addChild(register);
     this.root.addChild(inbox);
@@ -151,6 +152,7 @@ export class Sitemap {
     this.root.addChild(sitemapNode);
     this.root.addChild(recovery);
     this.root.addChild(chat);
+    this.root.addChild(unidad2);
   }
 
   /**
